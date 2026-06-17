@@ -1,0 +1,398 @@
+<!DOCTYPE html>
+<html lang="pt-br">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+    <title>Monitor - CASA CAI</title>
+    <style>
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        body { height: 100vh; width: 100vw; overflow: hidden; font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; background: linear-gradient(135deg, #f5f7fa 0%, #c3cfe2 100%); }
+        .monitor { height: 100%; width: 100%; display: flex; flex-direction: column; background: white; box-shadow: 0 0 30px rgba(0,0,0,0.1); }
+        .header { background: #2c3e50; color: white; padding: 1rem 2rem; display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; flex-shrink: 0; }
+        .logo-left img, .logo-right img { height: 8vh; max-height: 80px; width: auto; }
+        .title { font-size: clamp(1.5rem, 5vw, 2.5rem); font-weight: bold; letter-spacing: 2px; text-shadow: 2px 2px 4px rgba(0,0,0,0.3); }
+        .content { flex: 1; display: flex; flex-direction: column; justify-content: center; align-items: center; padding: 2rem; text-align: center; overflow-y: auto; }
+        .current-ticket { margin: 2rem 0; width: 100%; max-width: 1200px; text-align: center; }
+        .current-label { font-size: clamp(1rem, 3vw, 1.8rem); color: #7f8c8d; text-transform: uppercase; letter-spacing: 2px; margin-bottom: 1rem; }
+        .ticket-guiche { font-size: clamp(2rem, 6vw, 4rem); font-weight: bold; background: #e67e22; color: white; display: block; margin: 0.5rem auto; padding: 0.5rem 1.5rem; border-radius: 60px; box-shadow: 0 10px 20px rgba(0,0,0,0.2); font-family: monospace; width: fit-content; max-width: 90vw; }
+        .customer-name { font-size: clamp(2rem, 6vw, 4rem); font-weight: bold; background: #2ecc71; color: #2c3e50; display: block; margin: 0.5rem auto; padding: 0.5rem 1.5rem; border-radius: 60px; box-shadow: 0 8px 20px rgba(0,0,0,0.15); border: 2px solid #27ae60; width: fit-content; max-width: 90vw; }
+        .queue-info { font-size: clamp(1rem, 2.5vw, 1.5rem); color: #2c3e50; margin: 1rem 0; background: #ecf0f1; padding: 0.5rem 1.5rem; border-radius: 40px; }
+        .history { margin-top: 2rem; background: #f8f9fa; border-radius: 30px; padding: 1rem; width: 100%; max-width: 1200px; }
+        .history h3 { font-size: clamp(1.2rem, 3vw, 1.8rem); color: #34495e; margin-bottom: 1rem; }
+        .history-list { display: flex; flex-wrap: wrap; justify-content: center; gap: 0.8rem; max-height: 150px; overflow-y: auto; }
+        .history-item { background: #bdc3c7; color: #2c3e50; font-size: clamp(1rem, 2.5vw, 1.6rem); font-weight: bold; padding: 0.4rem 1rem; font-family: monospace; min-width: 70px; box-shadow: 0 2px 5px rgba(0,0,0,0.1); cursor: default; }
+        .footer { background: #ecf0f1; padding: 0.8rem; text-align: center; color: #7f8c8d; font-size: 0.9rem; flex-shrink: 0; }
+        .info-btn { position: fixed; bottom: 20px; right: 20px; background: #2c3e50; color: white; width: 40px; height: 40px; border-radius: 50%; display: flex; align-items: center; justify-content: center; cursor: pointer; font-size: 20px; font-weight: bold; box-shadow: 0 2px 10px rgba(0,0,0,0.2); z-index: 200; transition: 0.2s; }
+        .info-btn:hover { background: #e67e22; transform: scale(1.05); }
+        .info-modal { display: none; position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: rgba(0,0,0,0.7); z-index: 1000; justify-content: center; align-items: center; }
+        .info-modal-content { background: white; max-width: 500px; width: 90%; border-radius: 20px; padding: 25px; box-shadow: 0 10px 25px rgba(0,0,0,0.3); font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; position: relative; }
+        .info-modal-content h2 { color: #2c3e50; margin-top: 0; text-align: center; border-bottom: 2px solid #e67e22; padding-bottom: 10px; }
+        .info-modal-content p { margin: 12px 0; line-height: 1.4; color: #333; }
+        .info-modal-content .close { position: absolute; top: 15px; right: 20px; font-size: 24px; cursor: pointer; color: #7f8c8d; }
+        .info-modal-content .close:hover { color: #e74c3c; }
+        .status-badge { display: inline-block; width: 10px; height: 10px; border-radius: 50%; margin-right: 5px; }
+        .status-online { background: #2ecc71; box-shadow: 0 0 5px #2ecc71; }
+        .status-offline { background: #e74c3c; }
+        .status-reconnecting { background: #f39c12; animation: blink 1s infinite; }
+        @keyframes blink { 0%, 100% { opacity: 1; } 50% { opacity: 0.3; } }
+        .connection-status { font-size: 0.8rem; margin-top: 5px; }
+        .token-overlay { position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: rgba(0,0,0,0.9); z-index: 2000; display: flex; justify-content: center; align-items: center; flex-direction: column; color: white; }
+        .token-overlay input { padding: 15px; font-size: 1.2rem; width: 80%; max-width: 300px; margin: 20px; border-radius: 40px; border: none; text-align: center; }
+        .token-overlay button { padding: 10px 30px; font-size: 1.2rem; border-radius: 40px; background: #e67e22; color: white; border: none; cursor: pointer; }
+        @media (max-width: 768px) { .header { padding: 0.5rem 1rem; } .logo-left img, .logo-right img { height: 5vh; } .history-item { font-size: 0.9rem; min-width: 55px; } .ticket-guiche, .customer-name { font-size: clamp(1.5rem, 5vw, 2.5rem); padding: 0.3rem 1rem; } }
+    </style>
+</head>
+<body>
+<div id="tokenOverlay" class="token-overlay" style="display: none;">
+    <h2>🔒 Autenticação Necessária</h2>
+    <p>Digite o token de segurança do sistema:</p>
+    <input type="password" id="tokenInput" placeholder="Token">
+    <button id="submitToken">Acessar</button>
+</div>
+
+<div class="monitor" id="monitorContent" style="display: none;">
+    <div class="header">
+        <div class="logo-left"><img src="{{ url_for('static', filename='logo2.png') }}" alt="Logo Esquerda"></div>
+        <div class="title">CASA DE ASSISTÊNCIA INTEGRADA (CAI)</div>
+        <div class="logo-right"><img src="{{ url_for('static', filename='logo1.png') }}" alt="Logo Direita"></div>
+    </div>
+    <div class="content">
+        <div class="current-ticket">
+            <div class="current-label">Senha atual</div>
+            <div class="ticket-guiche" id="ticketGuiche">---</div>
+            <div class="customer-name" id="customerName"></div>
+        </div>
+        <div class="queue-info">
+            Aguardando: <span id="queueLength">0</span>
+            <div class="connection-status" id="connectionStatus">
+                <span class="status-badge status-online"></span> Conectado
+            </div>
+        </div>
+        <div class="history">
+            <h3>Últimas senhas chamadas</h3>
+            <div class="history-list" id="historyList"></div>
+        </div>
+    </div>
+    <div class="footer">Sistema de Controle de Atendimento - Atualização em tempo real</div>
+</div>
+
+<div class="info-btn" id="infoBtn">ℹ️</div>
+<div id="infoModal" class="info-modal">
+    <div class="info-modal-content">
+        <span class="close" id="closeModal">&times;</span>
+        <h2>Informações do Sistema</h2>
+        <p><strong>Versão:</strong><br> {{ dev_info.versao }}</p>
+        <p><strong>Data da Versão:</strong><br> {{ dev_info.data_versao }}</p>
+        <p><strong>Descrição:</strong><br> {{ dev_info.descricao }}</p>
+        <p><strong>Órgão Responsável:</strong><br> {{ dev_info.orgao_responsavel }}</p>
+        <p><strong>Chefe da Vigilância Socioassistencial:</strong><br> {{ dev_info.chefe_vigilancia }}</p>
+        <p><strong>Desenvolvimento:</strong><br> {{ dev_info.desenvolvimento }}</p>
+        <p><strong>Colaboradores / Agradecimentos:</strong><br> {{ dev_info.colaboradores }}</p>
+        <p><strong>Ano:</strong><br> {{ dev_info.ano }}</p>
+    </div>
+</div>
+
+<script>
+    let lastCallCounter = null;
+    let audioContext = null;
+    let selectedVoice = null;
+    let callQueue = [];
+    let isProcessingQueue = false;
+    let speechCallCount = 0;
+    let consecutiveErrors = 0;
+    let fetchController = null;
+    let reconnectAttempts = 0;
+    let isReconnecting = false;
+    let audioUnlocked = false;
+    let authToken = null;
+    let reconnectTimer = null;
+    let statusInterval = null;
+    let isFirstLoad = true;
+
+    function setAuthToken(token) { authToken = token; sessionStorage.setItem('monitor_token', token); }
+    function getAuthToken() { return authToken || sessionStorage.getItem('monitor_token'); }
+
+    // ============================================================
+    // TELA DE TOKEN
+    // ============================================================
+    const tokenOverlay = document.getElementById('tokenOverlay');
+    const monitorContent = document.getElementById('monitorContent');
+    const tokenInput = document.getElementById('tokenInput');
+    const submitToken = document.getElementById('submitToken');
+
+    async function verifyToken(token) {
+        try {
+            const response = await fetch('/api/status', {
+                headers: { 'Authorization': `Bearer ${token}` },
+                cache: 'no-store'
+            });
+            return response.ok;
+        } catch { return false; }
+    }
+
+    submitToken.addEventListener('click', async () => {
+        const token = tokenInput.value.trim();
+        if (!token) { alert('Digite o token.'); return; }
+        const isValid = await verifyToken(token);
+        if (isValid) {
+            setAuthToken(token);
+            tokenOverlay.style.display = 'none';
+            monitorContent.style.display = 'flex';
+            init();
+        } else {
+            alert('Token inválido! Tente novamente.');
+            tokenInput.value = '';
+        }
+    });
+
+    tokenInput.addEventListener('keypress', (e) => { if (e.key === 'Enter') submitToken.click(); });
+
+    (async () => {
+        const savedToken = getAuthToken();
+        if (savedToken && await verifyToken(savedToken)) {
+            setAuthToken(savedToken);
+            tokenOverlay.style.display = 'none';
+            monitorContent.style.display = 'flex';
+            init();
+        } else {
+            tokenOverlay.style.display = 'flex';
+        }
+    })();
+
+    // ============================================================
+    // FUNÇÕES DE ÁUDIO
+    // ============================================================
+    function detectBrowser() { const ua = navigator.userAgent.toLowerCase(); let browser = 'unknown'; if (ua.includes('edg')||ua.includes('edge')) browser='edge'; else if (ua.includes('chrome')) browser='chrome'; else if (ua.includes('firefox')) browser='firefox'; else if (ua.includes('safari')) browser='safari'; console.log('🌐 Navegador:', browser); }
+    
+    function clearSpeechQueue() { try { window.speechSynthesis.cancel(); while (callQueue.length) callQueue.pop(); isProcessingQueue=false; } catch(e){} }
+    
+    function periodicSpeechCleanup() { speechCallCount++; if(speechCallCount>=50){ clearSpeechQueue(); speechCallCount=0; if(window.gc) window.gc(); } }
+    
+    function unlockAudio() { if(audioUnlocked) return; if(audioContext && audioContext.state==='suspended') audioContext.resume(); try{ const u = new SpeechSynthesisUtterance(' '); u.lang='pt-BR'; window.speechSynthesis.speak(u); setTimeout(()=>window.speechSynthesis.cancel(),100); }catch(e){} audioUnlocked=true; const toast = document.getElementById('audioToast'); if(toast) toast.remove(); }
+    
+    async function loadVoices() { return new Promise((resolve)=>{ const v=window.speechSynthesis.getVoices(); if(v.length) resolve(v); else { window.speechSynthesis.onvoiceschanged = ()=>resolve(window.speechSynthesis.getVoices()); setTimeout(()=>resolve(window.speechSynthesis.getVoices()||[]),1000); } }); }
+    
+    async function initVoice() { const voices = await loadVoices(); selectedVoice = voices.find(v=>(v.lang.includes('pt')||v.lang.includes('PT')) && (v.name.includes('Maria')||v.name.includes('Feminine')||v.name.includes('Female'))); if(!selectedVoice) selectedVoice = voices.find(v=>v.lang.includes('pt')||v.lang.includes('PT')); if(!selectedVoice && voices.length) selectedVoice=voices[0]; }
+    
+    function initAudio() { if(!audioContext) audioContext = new (window.AudioContext||window.webkitAudioContext)(); }
+    
+    function beep() { return new Promise((resolve)=>{ try{ if(!audioContext) audioContext=new (window.AudioContext||window.webkitAudioContext)(); if(audioContext.state==='suspended') audioContext.resume().then(()=>doBeep(resolve)).catch(()=>resolve()); else doBeep(resolve); } catch(e){ resolve(); } }); }
+    
+    function doBeep(resolve){ try{ const now=audioContext.currentTime; const osc=audioContext.createOscillator(); const gain=audioContext.createGain(); osc.connect(gain); gain.connect(audioContext.destination); osc.frequency.value=800; gain.gain.value=0.3; osc.start(now); gain.gain.exponentialRampToValueAtTime(0.00001,now+0.5); osc.stop(now+0.5); setTimeout(resolve,400); } catch(e){ resolve(); } }
+    
+    function numberToWords(num){ if(!num) return ''; const unidades=['','UM','DOIS','TRÊS','QUATRO','CINCO','SEIS','SETE','OITO','NOVE']; const especiais=['DEZ','ONZE','DOZE','TREZE','QUATORZE','QUINZE','DEZESSEIS','DEZESSETE','DEZOITO','DEZENOVE']; const dezenas=['','','VINTE','TRINTA','QUARENTA','CINQUENTA','SESSENTA','SETENTA','OITENTA','NOVENTA']; const centenas=['','CENTO','DUZENTOS','TREZENTOS','QUATROCENTOS','QUINHENTOS','SEISCENTOS','SETECENTOS','OITOCENTOS','NOVECENTOS']; let n=parseInt(num); if(isNaN(n)||n===0) return ''; if(n===100) return 'CEM'; let words=''; const c=Math.floor(n/100); const r=n%100; if(c>0){ words+=centenas[c]; if(r>0) words+=' E '; } if(r>=10&&r<=19) words+=especiais[r-10]; else if(r>0){ const d=Math.floor(r/10); const u=r%10; if(d>0){ words+=dezenas[d]; if(u>0) words+=' E '; } if(u>0) words+=unidades[u]; } return words.trim(); }
+    
+    function speakTicketCode(ticket){ if(!ticket) return ''; const letterNames={'A':'A','B':'BÊ','C':'CÊ','D':'DÊ','E':'É','F':'ÉFE','G':'GÊ','H':'AGÁ','I':'I','J':'JOTA','K':'CÁ','L':'ÉLE','M':'ÉME','N':'ENE','O':'Ó','P':'PÊ','Q':'QUÊ','R':'ÉRRE','S':'ÉSSE','T':'TÊ','U':'U','V':'VÊ','W':'DÁBLIO','X':'XIS','Y':'ÍPSILON','Z':'ZÊ'}; const match=ticket.match(/^([A-Za-z]+)(\d+)$/); if(match){ const letters=match[1].toUpperCase(); const number=parseInt(match[2]); let spoken=''; for(let ch of letters) spoken+=(letterNames[ch]||ch)+' '; spoken+=numberToWords(number); return spoken.trim(); } let spoken=''; const digitWords=['ZERO','UM','DOIS','TRÊS','QUATRO','CINCO','SEIS','SETE','OITO','NOVE']; for(let ch of ticket.toUpperCase()){ if(ch>='0'&&ch<='9') spoken+=digitWords[parseInt(ch)]+' '; else if(letterNames[ch]) spoken+=letterNames[ch]+' '; else spoken+=ch+' '; } return spoken.trim(); }
+    
+    async function speakTicketWithGuiche(ticket, guiche, name){ return new Promise((resolve)=>{ if(!ticket){ resolve(); return; } let utteranceText='SENHA '+speakTicketCode(ticket); if(guiche && guiche!=='') utteranceText+=' - '+guiche; if(name && name.trim()!=='') utteranceText+=' - '+name.toUpperCase(); window.speechSynthesis.cancel(); const utterance=new SpeechSynthesisUtterance(utteranceText); utterance.lang='pt-BR'; utterance.rate=0.85; utterance.pitch=1.0; utterance.volume=1.0; if(selectedVoice) utterance.voice=selectedVoice; const timeoutId=setTimeout(()=>{ resolve(); },10000); utterance.onend=()=>{ clearTimeout(timeoutId); resolve(); }; utterance.onerror=(e)=>{ clearTimeout(timeoutId); if(selectedVoice){ const fallback=new SpeechSynthesisUtterance(utteranceText); fallback.lang='pt-BR'; fallback.onend=()=>resolve(); fallback.onerror=()=>resolve(); window.speechSynthesis.speak(fallback); } else resolve(); }; setTimeout(()=>{ window.speechSynthesis.speak(utterance); },100); }); }
+    
+    async function processSpeechQueue(){ if(isProcessingQueue) return; isProcessingQueue=true; while(callQueue.length){ const item=callQueue.shift(); await speakTicketWithGuiche(item.ticket, item.guiche, item.name); await new Promise(r=>setTimeout(r,500)); } isProcessingQueue=false; }
+    
+    async function playCallSound(ticket, guiche, name){ if(!audioUnlocked) unlockAudio(); callQueue.push({ticket,guiche,name}); processSpeechQueue(); await beep(); periodicSpeechCleanup(); }
+
+    // ============================================================
+    // RECONEXÃO ROBUSTA
+    // ============================================================
+    async function reconnect() {
+        if (isReconnecting) return false;
+        isReconnecting = true;
+        reconnectAttempts++;
+        const connStatus = document.getElementById('connectionStatus');
+        if (connStatus) connStatus.innerHTML = '<span class="status-badge status-reconnecting"></span> Reconectando...';
+        
+        for (let attempt = 1; attempt <= 5; attempt++) {
+            try {
+                const controller = new AbortController();
+                const timeoutId = setTimeout(() => controller.abort(), 5000);
+                const token = getAuthToken();
+                if (!token) throw new Error('Sem token');
+                
+                const response = await fetch('/api/status', {
+                    signal: controller.signal,
+                    cache: 'no-store',
+                    headers: { 'Authorization': `Bearer ${token}` }
+                });
+                clearTimeout(timeoutId);
+                
+                if (response.ok) {
+                    reconnectAttempts = 0;
+                    consecutiveErrors = 0;
+                    if (connStatus) connStatus.innerHTML = '<span class="status-badge status-online"></span> Conectado';
+                    isReconnecting = false;
+                    // Força atualização imediata
+                    fetchStatus();
+                    return true;
+                }
+            } catch (err) {
+                if (attempt < 5) {
+                    await new Promise(r => setTimeout(r, 2000 * attempt));
+                }
+            }
+        }
+        isReconnecting = false;
+        if (connStatus) connStatus.innerHTML = '<span class="status-badge status-offline"></span> Desconectado - Tentando reconectar...';
+        // Agenda nova tentativa
+        if (reconnectTimer) clearTimeout(reconnectTimer);
+        reconnectTimer = setTimeout(() => { reconnect(); }, 30000);
+        return false;
+    }
+
+    // ============================================================
+    // BUSCAR STATUS
+    // ============================================================
+    async function fetchStatus() {
+        if (fetchController) fetchController.abort();
+        fetchController = new AbortController();
+        const timeoutId = setTimeout(() => fetchController.abort(), 8000);
+        
+        try {
+            const token = getAuthToken();
+            if (!token) throw new Error('Sem token');
+            
+            const response = await fetch('/api/status', {
+                signal: fetchController.signal,
+                cache: 'no-store',
+                headers: { 'Authorization': `Bearer ${token}` }
+            });
+            clearTimeout(timeoutId);
+            
+            if (!response.ok) {
+                if (response.status === 401 || response.status === 403) {
+                    alert('Token inválido. Recarregue a página.');
+                    sessionStorage.removeItem('monitor_token');
+                    location.reload();
+                }
+                throw new Error(`HTTP ${response.status}`);
+            }
+            
+            const data = await response.json();
+            consecutiveErrors = 0;
+            reconnectAttempts = 0;
+            
+            const connStatus = document.getElementById('connectionStatus');
+            if (connStatus) connStatus.innerHTML = '<span class="status-badge status-online"></span> Conectado';
+            
+            const current = data.current_ticket;
+            const guiche = data.last_guiche;
+            const name = data.current_name;
+            const callCounter = data.call_counter;
+            
+            if (callCounter !== null && callCounter !== lastCallCounter && current) {
+                lastCallCounter = callCounter;
+                await playCallSound(current, guiche, name);
+            }
+            
+            let ticketGuicheText = current || '---';
+            if (guiche && guiche !== '') ticketGuicheText = `${current} - ${guiche}`;
+            document.getElementById('ticketGuiche').textContent = ticketGuicheText;
+            
+            const nameDiv = document.getElementById('customerName');
+            if (name && name.trim() !== '') {
+                nameDiv.textContent = name;
+                nameDiv.style.display = 'block';
+            } else {
+                nameDiv.textContent = '';
+                nameDiv.style.display = 'none';
+            }
+            
+            document.getElementById('queueLength').textContent = data.queue_length;
+            
+            const historyDiv = document.getElementById('historyList');
+            historyDiv.innerHTML = '';
+            const lastCalls = (data.last_calls || []).slice(0, 15);
+            if (lastCalls.length) {
+                lastCalls.forEach(item => {
+                    const div = document.createElement('div');
+                    div.className = 'history-item';
+                    div.textContent = item.name ? `${item.code} (${item.name.substring(0, 15)})` : item.code;
+                    historyDiv.appendChild(div);
+                });
+            } else if (data.history && data.history.length) {
+                data.history.slice().reverse().slice(0, 15).forEach(code => {
+                    const div = document.createElement('div');
+                    div.className = 'history-item';
+                    div.textContent = code;
+                    historyDiv.appendChild(div);
+                });
+            } else {
+                const empty = document.createElement('div');
+                empty.textContent = 'Nenhuma senha chamada ainda';
+                empty.style.cssText = 'font-size:1rem;color:#7f8c8d';
+                historyDiv.appendChild(empty);
+            }
+            
+            // Limpa o timer de reconexão se tudo estiver ok
+            if (reconnectTimer) {
+                clearTimeout(reconnectTimer);
+                reconnectTimer = null;
+            }
+            isFirstLoad = false;
+            
+        } catch (err) {
+            if (err.name !== 'AbortError') {
+                consecutiveErrors++;
+                const connStatus = document.getElementById('connectionStatus');
+                if (connStatus) {
+                    if (consecutiveErrors >= 2) {
+                        connStatus.innerHTML = '<span class="status-badge status-offline"></span> Desconectado';
+                        // Inicia reconexão se não estiver em andamento
+                        if (!isReconnecting && !reconnectTimer) {
+                            reconnectTimer = setTimeout(() => { 
+                                reconnectTimer = null;
+                                reconnect(); 
+                            }, 3000);
+                        }
+                    }
+                }
+            }
+        } finally {
+            fetchController = null;
+        }
+    }
+
+    // ============================================================
+    // INICIALIZAÇÃO
+    // ============================================================
+    async function init() {
+        detectBrowser();
+        initAudio();
+        await initVoice();
+        
+        // Toast para ativar áudio
+        const toast = document.createElement('div');
+        toast.id = 'audioToast';
+        toast.textContent = '🔊 Toque na tela para ativar o som';
+        toast.style.cssText = 'position:fixed;bottom:100px;left:50%;transform:translateX(-50%);background:#e67e22;color:white;padding:10px 20px;border-radius:30px;z-index:9999;font-size:16px;font-weight:bold;cursor:pointer';
+        document.body.appendChild(toast);
+        toast.onclick = () => { unlockAudio(); toast.remove(); };
+        setTimeout(() => toast.remove(), 10000);
+        
+        ['click', 'touchstart'].forEach(event => {
+            document.body.addEventListener(event, () => {
+                unlockAudio();
+                if (toast.parentNode) toast.remove();
+            }, { once: true });
+        });
+        
+        // Inicia o polling com intervalo reduzido
+        if (statusInterval) clearInterval(statusInterval);
+        statusInterval = setInterval(fetchStatus, 2000);
+        fetchStatus();
+        
+        // Limpeza periódica da fila de fala
+        setInterval(() => { clearSpeechQueue(); }, 600000);
+    }
+
+    // ============================================================
+    // CONTROLE DO MODAL DE INFORMAÇÕES
+    // ============================================================
+    const infoBtn = document.getElementById('infoBtn');
+    const infoModal = document.getElementById('infoModal');
+    const closeModal = document.getElementById('closeModal');
+    
+    if (infoBtn) infoBtn.onclick = () => { if (infoModal) infoModal.style.display = 'flex'; };
+    if (closeModal) closeModal.onclick = () => { if (infoModal) infoModal.style.display = 'none'; };
+    window.onclick = (event) => { if (infoModal && event.target === infoModal) infoModal.style.display = 'none'; };
+</script>
+</body>
+</html>

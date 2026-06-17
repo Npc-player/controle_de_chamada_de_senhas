@@ -1,0 +1,449 @@
+<!DOCTYPE html>
+<html lang="pt-br">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Atendente - Chamar Próxima Senha</title>
+    <style>
+        * { box-sizing: border-box; }
+        body { font-family: Arial, sans-serif; background: #2c3e50; display: flex; justify-content: center; align-items: center; min-height: 100vh; margin: 0; padding: 20px; }
+        .container { background: white; padding: 25px; border-radius: 30px; box-shadow: 0 10px 25px rgba(0,0,0,0.2); max-width: 650px; width: 100%; }
+        h1, h3 { color: #2c3e50; margin-bottom: 20px; text-align: center; }
+        button { background: #e67e22; color: white; border: none; font-size: 1.3rem; padding: 12px; border-radius: 50px; cursor: pointer; font-weight: bold; width: 100%; margin-bottom: 10px; transition: 0.2s; }
+        button:hover:enabled { background: #d35400; transform: scale(1.01); }
+        button:disabled { background: #95a5a6; cursor: not-allowed; }
+        .repeat-btn { background: #f39c12; }
+        .specific-btn { background: #16a085; }
+        .guiche-info { padding: 10px; border-radius: 20px; text-align: center; margin-bottom: 20px; font-weight: bold; font-size: 1.2rem; color: white; }
+        .guiche-reception { background: #2980b9; }
+        .guiche-guiche { background: #e67e22; }
+        .message { margin-top: 15px; padding: 10px; border-radius: 10px; font-size: 1rem; }
+        .info { margin: 15px 0; font-size: 1rem; color: #7f8c8d; text-align: center; }
+        .history-box { background: #ecf0f1; border-radius: 20px; padding: 15px; margin-top: 20px; max-height: 350px; overflow-y: auto; }
+        .history-list { display: flex; flex-direction: column; gap: 5px; }
+        .history-item { background: #bdc3c7; padding: 6px 12px; border-radius: 10px; font-family: monospace; font-weight: bold; font-size: 1rem; cursor: pointer; transition: 0.2s; display: flex; justify-content: space-between; align-items: center; }
+        .history-item:hover { background: #95a5a6; transform: scale(1.02); }
+        .history-item .history-name { font-weight: normal; color: #2c3e50; font-size: 0.9rem; margin-left: 10px; }
+        .history-item .history-code { font-weight: bold; color: #e67e22; }
+        .specific-input { display: flex; gap: 10px; margin: 15px 0; }
+        .specific-input input { flex: 1; padding: 10px; font-size: 1rem; border-radius: 30px; border: 1px solid #ccc; }
+        .specific-input button { width: auto; padding: 10px 20px; margin: 0; background: #16a085; }
+        .modal { position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: rgba(0,0,0,0.7); display: flex; justify-content: center; align-items: center; z-index: 1000; }
+        .modal-content { background: white; padding: 30px; border-radius: 30px; text-align: center; max-width: 400px; width: 90%; }
+        .modal-content input, .modal-content select { font-size: 1.2rem; padding: 10px; width: 100%; margin: 10px 0; border-radius: 30px; border: 1px solid #ccc; }
+        .radio-group { display: flex; gap: 20px; justify-content: center; margin: 15px 0; }
+        .radio-group label { font-weight: normal; cursor: pointer; }
+        .info-btn { position: fixed; bottom: 20px; right: 20px; background: #2c3e50; color: white; width: 40px; height: 40px; border-radius: 50%; display: flex; align-items: center; justify-content: center; cursor: pointer; font-size: 20px; font-weight: bold; box-shadow: 0 2px 10px rgba(0,0,0,0.2); z-index: 200; transition: 0.2s; }
+        .info-btn:hover { background: #e67e22; transform: scale(1.05); }
+        .info-modal { display: none; position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: rgba(0,0,0,0.7); z-index: 1000; justify-content: center; align-items: center; }
+        .info-modal-content { background: white; max-width: 500px; width: 90%; border-radius: 20px; padding: 25px; box-shadow: 0 10px 25px rgba(0,0,0,0.3); font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; position: relative; }
+        .info-modal-content h2 { color: #2c3e50; margin-top: 0; text-align: center; border-bottom: 2px solid #e67e22; padding-bottom: 10px; }
+        .info-modal-content p { margin: 12px 0; line-height: 1.4; color: #333; }
+        .info-modal-content .close { position: absolute; top: 15px; right: 20px; font-size: 24px; cursor: pointer; color: #7f8c8d; }
+        .info-modal-content .close:hover { color: #e74c3c; }
+        .connection-status { font-size: 0.8rem; margin-top: 5px; }
+        .status-badge { display: inline-block; width: 8px; height: 8px; border-radius: 50%; margin-right: 5px; }
+        .status-online { background: #2ecc71; }
+        .status-offline { background: #e74c3c; }
+        .status-reconnecting { background: #f39c12; }
+        .token-overlay { position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: rgba(0,0,0,0.9); z-index: 2000; display: flex; justify-content: center; align-items: center; flex-direction: column; color: white; }
+        .token-overlay input { padding: 15px; font-size: 1.2rem; width: 80%; max-width: 300px; margin: 20px; border-radius: 40px; border: none; text-align: center; }
+        .token-overlay button { padding: 10px 30px; font-size: 1.2rem; border-radius: 40px; background: #e67e22; color: white; border: none; cursor: pointer; }
+        .history-count { font-size: 0.8rem; color: #7f8c8d; text-align: right; margin-bottom: 10px; }
+    </style>
+</head>
+<body>
+<div id="tokenOverlay" class="token-overlay" style="display: flex;">
+    <h2>🔒 Autenticação Necessária</h2>
+    <p>Digite o token de segurança do sistema:</p>
+    <input type="password" id="tokenInput" placeholder="Token" autocomplete="off">
+    <button id="submitToken">Acessar</button>
+</div>
+
+<div id="mainContent" style="display: none;">
+    <div class="container">
+        <div class="guiche-info" id="guicheDisplay">Atendente: ---</div>
+        <button id="callBtn">Chamar Próxima Senha</button>
+        <button id="repeatBtn" class="repeat-btn">🔁 Chamar Novamente (Última)</button>
+        <div class="specific-input">
+            <input type="text" id="specificCode" placeholder="Código da senha (ex: RC001, AP002)">
+            <button id="callSpecificBtn" class="specific-btn">Chamar Específica</button>
+        </div>
+        <div id="message" class="message"></div>
+        <div class="info">
+            Aguardando: <span id="queueCount">0</span> &nbsp;|&nbsp;
+            Prioritárias: <span id="priorityCount">0</span> &nbsp;|&nbsp;
+            Comuns: <span id="normalCount">0</span>
+            <div class="connection-status" id="connectionStatus">
+                <span class="status-badge status-online"></span> Conectado
+            </div>
+        </div>
+        <div class="info" id="remainingInfo"></div>
+        <div class="history-box">
+            <h3>📋 Histórico de chamadas</h3>
+            <div class="history-count" id="historyCount">Carregando...</div>
+            <div id="historyList" class="history-list"></div>
+        </div>
+    </div>
+    <div class="info-btn" id="infoBtn">ℹ️</div>
+    <div id="infoModal" class="info-modal">
+        <div class="info-modal-content">
+            <span class="close" id="closeModal">&times;</span>
+            <h2>Informações do Sistema</h2>
+            <p><strong>Versão:</strong><br> {{ dev_info.versao }}</p>
+            <p><strong>Data da Versão:</strong><br> {{ dev_info.data_versao }}</p>
+            <p><strong>Descrição:</strong><br> {{ dev_info.descricao }}</p>
+            <p><strong>Órgão Responsável:</strong><br> {{ dev_info.orgao_responsavel }}</p>
+            <p><strong>Desenvolvimento:</strong><br> {{ dev_info.desenvolvimento }}</p>
+            <p><strong>Ano:</strong><br> {{ dev_info.ano }}</p>
+        </div>
+    </div>
+</div>
+
+<script>
+    let atendenteTipo = null, guicheIdentificador = null;
+    let activeRequests = 0, consecutiveErrors = 0, fetchController = null, statusInterval = null;
+    let authToken = null;
+    let historyLoaded = false;
+
+    function setAuthToken(token) { authToken = token; sessionStorage.setItem('auth_token', token); }
+    function getAuthToken() { return authToken || sessionStorage.getItem('auth_token'); }
+
+    async function verifyToken(token) {
+        try {
+            const response = await fetch('/api/status', {
+                headers: { 'Authorization': `Bearer ${token}` },
+                cache: 'no-store'
+            });
+            return response.ok;
+        } catch { return false; }
+    }
+
+    const tokenOverlay = document.getElementById('tokenOverlay');
+    const mainContent = document.getElementById('mainContent');
+    const tokenInput = document.getElementById('tokenInput');
+    const submitToken = document.getElementById('submitToken');
+
+    submitToken.addEventListener('click', async () => {
+        const token = tokenInput.value.trim();
+        if (!token) { alert('Digite o token.'); return; }
+        const isValid = await verifyToken(token);
+        if (isValid) {
+            setAuthToken(token);
+            tokenOverlay.style.display = 'none';
+            mainContent.style.display = 'block';
+            initAtendimento();
+        } else {
+            alert('Token inválido! Tente novamente.');
+            tokenInput.value = '';
+        }
+    });
+    tokenInput.addEventListener('keypress', (e) => { if (e.key === 'Enter') submitToken.click(); });
+
+    (async () => {
+        const savedToken = getAuthToken();
+        if (savedToken && await verifyToken(savedToken)) {
+            setAuthToken(savedToken);
+            tokenOverlay.style.display = 'none';
+            mainContent.style.display = 'block';
+            initAtendimento();
+        } else {
+            tokenOverlay.style.display = 'flex';
+        }
+    })();
+
+    function initAtendimento() {
+        const guicheDisplay = document.getElementById('guicheDisplay');
+        const callBtn = document.getElementById('callBtn');
+        const repeatBtn = document.getElementById('repeatBtn');
+        const callSpecificBtn = document.getElementById('callSpecificBtn');
+        const specificCodeInput = document.getElementById('specificCode');
+        const messageDiv = document.getElementById('message');
+        const queueSpan = document.getElementById('queueCount');
+        const prioritySpan = document.getElementById('priorityCount');
+        const normalSpan = document.getElementById('normalCount');
+        const remainingInfo = document.getElementById('remainingInfo');
+        const historyListDiv = document.getElementById('historyList');
+        const historyCount = document.getElementById('historyCount');
+
+        // Configura os modais de informação
+        const infoBtn = document.getElementById('infoBtn');
+        const infoModal = document.getElementById('infoModal');
+        const closeModal = document.getElementById('closeModal');
+
+        if (infoBtn) {
+            infoBtn.onclick = () => { if (infoModal) infoModal.style.display = 'flex'; };
+        }
+        if (closeModal) {
+            closeModal.onclick = () => { if (infoModal) infoModal.style.display = 'none'; };
+        }
+        window.onclick = (event) => {
+            if (infoModal && event.target === infoModal) infoModal.style.display = 'none';
+        };
+
+        function showMessage(text, isError = false) {
+            messageDiv.innerHTML = text;
+            messageDiv.style.background = isError ? '#f8d7da' : '#d4edda';
+            messageDiv.style.color = isError ? '#721c24' : '#155724';
+            setTimeout(() => { if (messageDiv.innerHTML === text) messageDiv.innerHTML = ''; }, 4000);
+        }
+
+        // ============================================================
+        // CARREGAR HISTÓRICO DOS ÚLTIMOS 10 DIAS
+        // ============================================================
+        async function loadHistory() {
+            try {
+                const token = getAuthToken();
+                if (!token) return;
+                
+                const response = await fetch('/api/history?days=10', {
+                    headers: { 'Authorization': `Bearer ${token}` },
+                    cache: 'no-store'
+                });
+                
+                if (!response.ok) {
+                    if (response.status === 401 || response.status === 403) {
+                        sessionStorage.removeItem('auth_token');
+                        setTimeout(() => location.reload(), 3000);
+                    }
+                    return;
+                }
+                
+                const data = await response.json();
+                historyCount.textContent = `📊 ${data.total} atendimentos nos últimos ${data.days} dias`;
+                
+                historyListDiv.innerHTML = '';
+                if (data.calls && data.calls.length > 0) {
+                    // Mostra os mais recentes primeiro
+                    const calls = data.calls.slice().reverse();
+                    calls.forEach(item => {
+                        const div = document.createElement('div');
+                        div.className = 'history-item';
+                        const codeSpan = document.createElement('span');
+                        codeSpan.className = 'history-code';
+                        codeSpan.textContent = item.ticket;
+                        const nameSpan = document.createElement('span');
+                        nameSpan.className = 'history-name';
+                        nameSpan.textContent = item.name && item.name !== '' ? `👤 ${item.name}` : '';
+                        const infoSpan = document.createElement('span');
+                        infoSpan.className = 'history-name';
+                        infoSpan.textContent = `📅 ${item.datetime}`;
+                        div.appendChild(codeSpan);
+                        div.appendChild(nameSpan);
+                        div.appendChild(infoSpan);
+                        div.onclick = () => {
+                            specificCodeInput.value = item.ticket;
+                            callSpecific();
+                        };
+                        historyListDiv.appendChild(div);
+                    });
+                } else {
+                    historyListDiv.innerHTML = '<em>Nenhum atendimento nos últimos 10 dias.</em>';
+                }
+                historyLoaded = true;
+            } catch (err) {
+                console.error('Erro ao carregar histórico:', err);
+                historyCount.textContent = '⚠️ Erro ao carregar histórico';
+            }
+        }
+
+        async function apiRequest(url, options = {}) {
+            const token = getAuthToken();
+            if (!token) throw new Error('Token faltando');
+            if (fetchController) fetchController.abort();
+            fetchController = new AbortController();
+            const timeoutId = setTimeout(() => fetchController.abort(), 10000);
+            try {
+                const response = await fetch(url, {
+                    ...options,
+                    headers: {
+                        'Content-Type': 'application/json',
+                        'Authorization': `Bearer ${token}`,
+                        ...options.headers
+                    },
+                    signal: fetchController.signal,
+                    cache: 'no-store'
+                });
+                clearTimeout(timeoutId);
+                if (response.status === 401 || response.status === 403) {
+                    showMessage('Token inválido ou expirado. Recarregue.', true);
+                    sessionStorage.removeItem('auth_token');
+                    setTimeout(() => location.reload(), 3000);
+                    throw new Error('Token inválido');
+                }
+                consecutiveErrors = 0;
+                document.getElementById('connectionStatus').innerHTML = '<span class="status-badge status-online"></span> Conectado';
+                return response;
+            } catch (err) {
+                clearTimeout(timeoutId);
+                if (err.name !== 'AbortError') {
+                    consecutiveErrors++;
+                    if (consecutiveErrors >= 3) {
+                        document.getElementById('connectionStatus').innerHTML = '<span class="status-badge status-offline"></span> Desconectado';
+                        showMessage('Problema de conexão', true);
+                    }
+                }
+                throw err;
+            } finally { fetchController = null; }
+        }
+
+        async function updateStatus() {
+            try {
+                const response = await apiRequest('/api/status');
+                const data = await response.json();
+                if (atendenteTipo === 'reception') {
+                    queueSpan.textContent = data.reception_count || 0;
+                    prioritySpan.textContent = data.reception_priority_count || 0;
+                    normalSpan.textContent = data.reception_normal_count || 0;
+                } else {
+                    queueSpan.textContent = data.scheduled_count || 0;
+                    prioritySpan.textContent = data.scheduled_priority_count || 0;
+                    normalSpan.textContent = data.scheduled_normal_count || 0;
+                }
+
+                if (data.remaining_seconds > 0) {
+                    callBtn.disabled = true; repeatBtn.disabled = true; callSpecificBtn.disabled = true;
+                    remainingInfo.innerHTML = `⏱️ Aguardar ${data.remaining_seconds.toFixed(1)} segundos.`;
+                } else {
+                    const filaVazia = (atendenteTipo === 'reception' ? data.reception_count === 0 : data.scheduled_count === 0);
+                    callBtn.disabled = filaVazia;
+                    repeatBtn.disabled = false;
+                    callSpecificBtn.disabled = false;
+                    remainingInfo.innerHTML = filaVazia ? '📭 Nenhuma senha aguardando.' : '';
+                }
+
+                // Atualiza histórico local com nomes
+                if (data.history_with_names && data.history_with_names.length) {
+                    // Não substitui o histórico CSV, apenas mostra no topo
+                }
+            } catch (err) { console.error(err); }
+        }
+
+        async function callNext() {
+            if (activeRequests >= 3) { showMessage('Aguarde...', true); return; }
+            activeRequests++; callBtn.disabled = true;
+            try {
+                const response = await apiRequest('/api/next', {
+                    method: 'POST',
+                    body: JSON.stringify({ guiche: guicheIdentificador, atendente_tipo: atendenteTipo })
+                });
+                const data = await response.json();
+                if (response.status === 200) {
+                    showMessage(`✅ Senha chamada: ${data.ticket}${data.name ? ` - ${data.name}` : ''} - ${data.guiche}`);
+                    loadHistory(); // Recarrega histórico após nova chamada
+                } else if (response.status === 429) showMessage(`⏰ ${data.error}`, true);
+                else if (response.status === 404) showMessage(`📭 ${data.error}`, true);
+                else showMessage(data.error || 'Erro', true);
+            } catch (err) { console.error(err); }
+            finally { activeRequests--; setTimeout(() => { updateStatus(); callBtn.disabled = false; }, 500); }
+        }
+
+        async function repeatLast() {
+            if (activeRequests >= 3) { showMessage('Aguarde...', true); return; }
+            activeRequests++; repeatBtn.disabled = true;
+            try {
+                const response = await apiRequest('/api/repeat', {
+                    method: 'POST',
+                    body: JSON.stringify({ guiche: guicheIdentificador, atendente_tipo: atendenteTipo })
+                });
+                const data = await response.json();
+                if (response.status === 200) {
+                    showMessage(`🔁 Repetida: ${data.ticket}${data.name ? ` - ${data.name}` : ''} - ${data.guiche}`);
+                    loadHistory();
+                } else if (response.status === 429) showMessage(`⏰ ${data.error}`, true);
+                else showMessage(data.error || 'Erro', true);
+            } catch (err) { console.error(err); }
+            finally { activeRequests--; setTimeout(() => { updateStatus(); repeatBtn.disabled = false; }, 500); }
+        }
+
+        async function callSpecific() {
+            let code = specificCodeInput.value.trim();
+            if (!code) { showMessage('Digite um código.', true); return; }
+            if (activeRequests >= 3) { showMessage('Aguarde...', true); return; }
+            activeRequests++; callSpecificBtn.disabled = true;
+            try {
+                const response = await apiRequest('/api/call-specific', {
+                    method: 'POST',
+                    body: JSON.stringify({ code, guiche: guicheIdentificador, atendente_tipo: atendenteTipo })
+                });
+                const data = await response.json();
+                if (response.status === 200) {
+                    showMessage(`🎯 Chamada: ${data.ticket}${data.name ? ` - ${data.name}` : ''} - ${data.guiche}`);
+                    specificCodeInput.value = '';
+                    loadHistory();
+                } else if (response.status === 429) showMessage(`⏰ ${data.error}`, true);
+                else showMessage(data.error || 'Erro', true);
+            } catch (err) { console.error(err); }
+            finally { activeRequests--; setTimeout(() => { updateStatus(); callSpecificBtn.disabled = false; }, 500); }
+        }
+
+        // ============================================================
+        // MODAL DE CONFIGURAÇÃO DO ATENDENTE
+        // ============================================================
+        const configModalDiv = document.createElement('div');
+        configModalDiv.id = 'configModal';
+        configModalDiv.className = 'modal';
+        configModalDiv.innerHTML = `
+            <div class="modal-content">
+                <h2>Configuração do Atendente</h2>
+                <div class="radio-group">
+                    <label><input type="radio" name="tipoAtendente" value="reception" checked> 🏢 Recepção</label>
+                    <label><input type="radio" name="tipoAtendente" value="guiche"> 🖥️ Guichê</label>
+                </div>
+                <div id="numeroGuicheDiv" style="display: none;">
+                    <p>Número do Guichê:</p>
+                    <input type="number" id="guicheNumeroInput" min="1" max="999" placeholder="Ex: 1, 2, 3...">
+                </div>
+                <button id="confirmConfig">Confirmar</button>
+            </div>
+        `;
+        document.body.appendChild(configModalDiv);
+
+        const radioRecepcaoModal = configModalDiv.querySelector('input[value="reception"]');
+        const radioGuicheModal = configModalDiv.querySelector('input[value="guiche"]');
+        const numeroGuicheDiv = configModalDiv.querySelector('#numeroGuicheDiv');
+        const guicheNumeroInputModal = configModalDiv.querySelector('#guicheNumeroInput');
+        const confirmConfigBtnModal = configModalDiv.querySelector('#confirmConfig');
+
+        function updateTipoFields() {
+            numeroGuicheDiv.style.display = radioGuicheModal.checked ? 'block' : 'none';
+        }
+        radioRecepcaoModal.addEventListener('change', updateTipoFields);
+        radioGuicheModal.addEventListener('change', updateTipoFields);
+        updateTipoFields();
+
+        confirmConfigBtnModal.addEventListener('click', () => {
+            if (radioRecepcaoModal.checked) {
+                atendenteTipo = 'reception';
+                guicheIdentificador = "Recepção";
+                guicheDisplay.className = 'guiche-info guiche-reception';
+            } else {
+                const numero = parseInt(guicheNumeroInputModal.value);
+                if (isNaN(numero) || numero < 1 || numero > 999) {
+                    alert('Número de guichê inválido (1 a 999)');
+                    return;
+                }
+                atendenteTipo = 'guiche';
+                guicheIdentificador = `Guichê ${numero}`;
+                guicheDisplay.className = 'guiche-info guiche-guiche';
+            }
+            guicheDisplay.textContent = `Atendente: ${guicheIdentificador}`;
+            configModalDiv.style.display = 'none';
+            
+            // Carrega histórico e status
+            loadHistory();
+            updateStatus();
+            
+            if (statusInterval) clearInterval(statusInterval);
+            statusInterval = setInterval(updateStatus, 5000);
+            
+            callBtn.addEventListener('click', callNext);
+            repeatBtn.addEventListener('click', repeatLast);
+            callSpecificBtn.addEventListener('click', callSpecific);
+        });
+
+        configModalDiv.style.display = 'flex';
+    }
+</script>
+</body>
+</html>

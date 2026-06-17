@@ -1,0 +1,56 @@
+# Arquivos de configuração local (podem conter tokens/senhas)
+config.json
+emissor_config.txt
+app_config.json
+token.conf
+
+# Cópias e backups
+* - Copia.py
+* - Copia.html
+*cópia*
+*config*
+*backup*
+*backup.*
+*.bak
+emissor_auto.html
+test_printer.py
+
+# APKs e builds Android
+*.apk
+*.aab
+projeto_cai/bin/
+projeto_cai/build/
+projeto_cai/*.pyc
+
+# Ambientes virtuais
+venv/
+.venv/
+env/
+.venv_linux
+
+# Logs
+logs/
+*.log
+
+# Arquivos gerados pelo Python
+__pycache__/
+*.pyc
+*.pyo
+*.pyd
+
+# Arquivos de editor
+.vscode/
+.idea/
+*.swp
+*.swo
+
+# Executáveis e builds
+dist/
+build/
+*.spec
+
+# Dados locais (CSV de atendimentos)
+atendimentos/
+backup/
+bin/
+projeto_cai/.buildozer/

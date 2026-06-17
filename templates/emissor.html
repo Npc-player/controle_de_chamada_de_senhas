@@ -1,0 +1,493 @@
+<!DOCTYPE html>
+<html lang="pt-br">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Emissor de Senhas - CASA CAI</title>
+    <style>
+        * { box-sizing: border-box; }
+        body { font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; background: #27ae60; margin: 0; padding: 20px; }
+        .container { max-width: 900px; margin: 0 auto; background: white; border-radius: 30px; padding: 25px; box-shadow: 0 10px 25px rgba(0,0,0,0.2); }
+        h1, h2 { color: #2c3e50; text-align: center; margin-bottom: 20px; }
+        .form-area { background: #f8f9fa; padding: 20px; border-radius: 20px; margin-bottom: 30px; }
+        .form-group { margin-bottom: 15px; }
+        label { font-weight: bold; display: block; margin-bottom: 5px; color: #2c3e50; }
+        input[type="text"], input[type="number"], select { width: 100%; padding: 10px; font-size: 1rem; border: 1px solid #ccc; border-radius: 8px; }
+        .checkbox-group { display: flex; align-items: center; gap: 10px; margin: 15px 0; }
+        .buttons-row { display: flex; gap: 15px; justify-content: space-between; margin-bottom: 15px; }
+        .buttons-row button { flex: 1; margin: 0; }
+        button { background: #27ae60; color: white; border: none; padding: 12px 25px; border-radius: 30px; cursor: pointer; font-weight: bold; font-size: 1.1rem; transition: 0.2s; }
+        button:hover:enabled { opacity: 0.9; transform: scale(1.02); }
+        button:disabled { opacity: 0.5; cursor: not-allowed; }
+        .recepcao-btn { background: #2980b9; }
+        .agendado-btn { background: #8e44ad; }
+        .multi-btn { background: #e67e22; width: 100%; }
+        .priority-selector { display: flex; gap: 15px; margin: 10px 0; justify-content: center; align-items: center; }
+        .priority-selector label { margin: 0; font-weight: normal; cursor: pointer; }
+        .message { margin-top: 15px; padding: 10px; border-radius: 10px; text-align: center; }
+        .error { background: #f8d7da; color: #c0392b; }
+        .success { background: #d4edda; color: #155724; }
+        .warning { background: #fff3cd; color: #856404; }
+        table { width: 100%; border-collapse: collapse; margin-top: 15px; }
+        th, td { border: 1px solid #ddd; padding: 10px; text-align: center; vertical-align: middle; }
+        th { background: #2c3e50; color: white; }
+        .priority-badge { background: #e67e22; color: white; padding: 3px 8px; border-radius: 20px; font-size: 0.8rem; }
+        .normal-badge { background: #95a5a6; color: white; padding: 3px 8px; border-radius: 20px; font-size: 0.8rem; }
+        .queue-reception { background: #27ae60; color: white; padding: 3px 8px; border-radius: 20px; font-size: 0.7rem; margin-left: 5px; display: inline-block; }
+        .queue-scheduled { background: #e67e22; color: white; padding: 3px 8px; border-radius: 20px; font-size: 0.7rem; margin-left: 5px; display: inline-block; }
+        .action-btn { background: none; border: none; cursor: pointer; font-size: 1.2rem; margin: 0 5px; padding: 5px; transition: 0.2s; }
+        .action-btn:hover { transform: scale(1.1); }
+        .edit-priority { color: #f39c12; }
+        .delete { color: #e74c3c; }
+        .ticket-display { background: #f1f1f1; padding: 15px; border-radius: 20px; margin-top: 20px; text-align: center; font-size: 1.2rem; }
+        .ticket-number { font-weight: bold; color: #e67e22; font-size: 1.5rem; }
+        .info-btn { position: fixed; bottom: 20px; right: 20px; background: #2c3e50; color: white; width: 40px; height: 40px; border-radius: 50%; display: flex; align-items: center; justify-content: center; cursor: pointer; font-size: 20px; font-weight: bold; box-shadow: 0 2px 10px rgba(0,0,0,0.2); z-index: 200; transition: 0.2s; }
+        .info-btn:hover { background: #e67e22; transform: scale(1.05); }
+        .info-modal { display: none; position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: rgba(0,0,0,0.7); z-index: 1000; justify-content: center; align-items: center; }
+        .info-modal-content { background: white; max-width: 500px; width: 90%; border-radius: 20px; padding: 25px; box-shadow: 0 10px 25px rgba(0,0,0,0.3); position: relative; }
+        .info-modal-content h2 { color: #2c3e50; margin-top: 0; text-align: center; border-bottom: 2px solid #e67e22; padding-bottom: 10px; }
+        .info-modal-content p { margin: 12px 0; line-height: 1.4; color: #333; }
+        .info-modal-content .close { position: absolute; top: 15px; right: 20px; font-size: 24px; cursor: pointer; color: #7f8c8d; }
+        .info-modal-content .close:hover { color: #e74c3c; }
+        .connection-status { font-size: 0.8rem; margin-top: 10px; text-align: center; }
+        .status-badge { display: inline-block; width: 8px; height: 8px; border-radius: 50%; margin-right: 5px; }
+        .status-online { background: #2ecc71; }
+        .status-offline { background: #e74c3c; }
+        .status-reconnecting { background: #f39c12; }
+        .token-overlay { position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: rgba(0,0,0,0.9); z-index: 2000; display: flex; justify-content: center; align-items: center; flex-direction: column; color: white; }
+        .token-overlay input { padding: 15px; font-size: 1.2rem; width: 80%; max-width: 300px; margin: 20px; border-radius: 40px; border: none; text-align: center; }
+        .token-overlay button { padding: 10px 30px; font-size: 1.2rem; border-radius: 40px; background: #e67e22; color: white; border: none; cursor: pointer; }
+        #printFrame { position: fixed; left: -9999px; top: -9999px; width: 0; height: 0; border: none; }
+        @media (max-width: 768px) { th, td { font-size: 0.8rem; padding: 5px; } .action-btn { font-size: 1rem; } button { padding: 8px 15px; font-size: 0.9rem; } }
+    </style>
+</head>
+<body>
+<div id="tokenOverlay" class="token-overlay" style="display: flex;">
+    <h2>🔒 Autenticação Necessária</h2>
+    <p>Digite o token de segurança do sistema:</p>
+    <input type="password" id="tokenInput" placeholder="Token" autocomplete="off">
+    <button id="submitToken">Acessar</button>
+</div>
+
+<div id="mainContent" style="display: none;">
+    <div class="container">
+        <h1>Emissor de Senhas</h1>
+        <div class="form-area">
+            <div class="form-group">
+                <label>Código da senha (opcional):</label>
+                <input type="text" id="ticketCode" placeholder="Ex: RC001, RP002, AN003, AP004">
+                <small>Deixe em branco para gerar automaticamente.</small>
+            </div>
+            <div class="form-group">
+                <label>Nome do cliente (opcional):</label>
+                <input type="text" id="customerName" placeholder="Ex: João Silva">
+            </div>
+
+            <div class="buttons-row">
+                <button id="recepcaoBtn" class="recepcao-btn">🏢 RECEPÇÃO</button>
+                <button id="agendadoBtn" class="agendado-btn">📅 AGENDADO</button>
+            </div>
+
+            <div class="priority-selector">
+                <label><input type="radio" name="global_priority" value="comum" checked> Comum</label>
+                <label><input type="radio" name="global_priority" value="prioritaria"> Prioritária</label>
+            </div>
+
+            <div class="checkbox-group">
+                <input type="checkbox" id="printCheck" checked>
+                <label>🖨️ Imprimir senhas (via servidor USB)</label>
+            </div>
+
+            <div class="form-group" style="margin-top: 20px;">
+                <label>Emitir lote de senhas automáticas:</label>
+                <input type="number" id="multiQuantity" min="1" max="50" value="5">
+                <select id="multiQueueType" style="margin-top: 10px;">
+                    <option value="reception">Para Recepção</option>
+                    <option value="scheduled">Para Agendado</option>
+                </select>
+            </div>
+            <button id="multiEmitBtn" class="multi-btn">📦 Emitir Lote</button>
+
+            <div id="message" class="message"></div>
+            <div class="connection-status" id="connectionStatus">
+                <span class="status-badge status-online"></span> Conectado
+            </div>
+        </div>
+
+        <h2>📋 Senhas Pendentes</h2>
+        <div style="overflow-x: auto;">
+            <table id="ticketsTable">
+                <thead>
+                    <tr><th>Código</th><th>Fila</th><th>Prioridade</th><th>Cliente</th><th>Data/Hora</th><th>Ações</th></tr>
+                </thead>
+                <tbody id="ticketsBody"><tr><td colspan="6">Carregando...</td></tr>
+                </tbody>
+            </table>
+        </div>
+        <div class="ticket-display" id="ticketDisplay">Sua última senha aparecerá aqui</div>
+    </div>
+    <div class="info-btn" id="infoBtn">ℹ️</div>
+    <div id="infoModal" class="info-modal"><div class="info-modal-content"><span class="close" id="closeModal">&times;</span><h2>Informações do Sistema</h2><p><strong>Versão:</strong><br> {{ dev_info.versao }}</p><p><strong>Data da Versão:</strong><br> {{ dev_info.data_versao }}</p><p><strong>Descrição:</strong><br> {{ dev_info.descricao }}</p><p><strong>Órgão Responsável:</strong><br> {{ dev_info.orgao_responsavel }}</p><p><strong>Desenvolvimento:</strong><br> {{ dev_info.desenvolvimento }}</p><p><strong>Ano:</strong><br> {{ dev_info.ano }}</p></div></div>
+</div>
+
+<iframe id="printFrame"></iframe>
+
+<script>
+    const tokenOverlay = document.getElementById('tokenOverlay');
+    const mainContent = document.getElementById('mainContent');
+    const tokenInput = document.getElementById('tokenInput');
+    const submitToken = document.getElementById('submitToken');
+    let authToken = null;
+
+    function setAuthToken(token) { authToken = token; sessionStorage.setItem('auth_token', token); }
+    function getAuthToken() { return authToken || sessionStorage.getItem('auth_token'); }
+
+    async function verifyToken(token) {
+        try {
+            const response = await fetch('/api/status', {
+                headers: { 'Authorization': `Bearer ${token}` },
+                cache: 'no-store'
+            });
+            return response.ok;
+        } catch { return false; }
+    }
+
+    submitToken.addEventListener('click', async () => {
+        const token = tokenInput.value.trim();
+        if (!token) { alert('Digite o token.'); return; }
+        const isValid = await verifyToken(token);
+        if (isValid) {
+            setAuthToken(token);
+            tokenOverlay.style.display = 'none';
+            mainContent.style.display = 'block';
+            initApp();
+        } else {
+            alert('Token inválido! Tente novamente.');
+            tokenInput.value = '';
+        }
+    });
+
+    tokenInput.addEventListener('keypress', (e) => { if (e.key === 'Enter') submitToken.click(); });
+
+    (async () => {
+        const savedToken = getAuthToken();
+        if (savedToken && await verifyToken(savedToken)) {
+            setAuthToken(savedToken);
+            tokenOverlay.style.display = 'none';
+            mainContent.style.display = 'block';
+            initApp();
+        } else {
+            tokenOverlay.style.display = 'flex';
+        }
+    })();
+
+    function initApp() {
+        const recepcaoBtn = document.getElementById('recepcaoBtn');
+        const agendadoBtn = document.getElementById('agendadoBtn');
+        const multiEmitBtn = document.getElementById('multiEmitBtn');
+        const codeInput = document.getElementById('ticketCode');
+        const nameInput = document.getElementById('customerName');
+        const printCheck = document.getElementById('printCheck');
+        const multiQuantity = document.getElementById('multiQuantity');
+        const multiQueueType = document.getElementById('multiQueueType');
+        const messageDiv = document.getElementById('message');
+        const ticketDisplay = document.getElementById('ticketDisplay');
+        const ticketsBody = document.getElementById('ticketsBody');
+        const printFrame = document.getElementById('printFrame');
+
+        let activeQueueType = 'reception';
+        let isEmitting = false;
+        let consecutiveErrors = 0, fetchController = null;
+
+        function getGlobalPriority() {
+            const radio = document.querySelector('input[name="global_priority"]:checked');
+            return radio ? (radio.value === 'prioritaria') : false;
+        }
+
+        function setActiveQueueType(type) { activeQueueType = type; }
+
+        function escapeHtml(str) { if (!str) return ''; return String(str).replace(/[&<>]/g, m => ({ '&':'&amp;', '<':'&lt;', '>':'&gt;' }[m])); }
+        
+        function showMessage(text, isError = false, isWarning = false) {
+            messageDiv.innerHTML = text;
+            messageDiv.className = `message ${isError ? 'error' : isWarning ? 'warning' : 'success'}`;
+            setTimeout(() => { if (messageDiv.innerHTML === text) messageDiv.innerHTML = ''; }, 5000);
+        }
+
+        // ---------- IMPRESSÃO LOCAL (FALLBACK) - formato exato do PDF ----------
+        function printTicketLocal(ticket) {
+            return new Promise((resolve) => {
+                const now = new Date();
+                const dateStr = now.toLocaleString('pt-BR');
+                const line = "================================";
+                
+                const htmlContent = `<!DOCTYPE html>
+<html>
+<head>
+    <meta charset="UTF-8">
+    <title>Senha ${ticket}</title>
+    <style>
+        @page { size: 80mm auto; margin: 0; }
+        body { font-family: 'Courier New', monospace; width: 80mm; margin: 0 auto; padding: 10mm 5mm; text-align: center; font-size: 12pt; }
+        .casa { font-weight: bold; font-size: 14pt; }
+        .senha-label { font-weight: bold; font-size: 14pt; }
+        .senha { font-weight: bold; font-size: 28pt; letter-spacing: 4px; margin: 10px 0; }
+        .data { font-size: 10pt; }
+        .aguarde { font-size: 10pt; }
+    </style>
+</head>
+<body>
+<div class="casa">CASA CAI</div>
+<div>${line}</div>
+<div class="senha-label">SENHA</div>
+<div></div>
+<div class="senha">${ticket}</div>
+<div></div>
+<div>${line}</div>
+<div class="data">Data: ${dateStr}</div>
+<div>${line}</div>
+<div></div>
+<div class="aguarde">AGUARDE NO PAINEL</div>
+</body>
+</html>`;
+                
+                const doc = printFrame.contentWindow.document;
+                doc.open();
+                doc.write(htmlContent);
+                doc.close();
+                
+                setTimeout(() => {
+                    printFrame.contentWindow.print();
+                    setTimeout(() => resolve(true), 2000);
+                }, 300);
+            });
+        }
+
+        // ---------- IMPRESSÃO VIA SERVIDOR (com fallback local) ----------
+        async function printTicketViaServer(ticket, name, queueType) {
+            if (!printCheck.checked) return true;
+            try {
+                const response = await apiRequest('/api/print', {
+                    method: 'POST',
+                    body: JSON.stringify({ 
+                        ticket: ticket, 
+                        name: name || null, 
+                        queue_type: queueType || 'reception' 
+                    })
+                });
+                const data = await response.json();
+                if (data.success) {
+                    console.log('✅ Impressão enviada via servidor:', data.message);
+                    return true;
+                } else {
+                    console.warn('⚠️ Erro na impressão via servidor:', data.error);
+                    showMessage('⚠️ Erro na impressão: ' + data.error + '. Tentando local...', false, true);
+                    return await printTicketLocal(ticket);
+                }
+            } catch (err) {
+                console.error('❌ Erro ao imprimir via servidor:', err);
+                showMessage('⚠️ Falha na impressão via servidor. Tentando local...', false, true);
+                return await printTicketLocal(ticket);
+            }
+        }
+
+        // ---------- API Request com token e reconexão ----------
+        async function apiRequest(url, options = {}, retries = 2) {
+            const token = getAuthToken();
+            if (!token) throw new Error('Token faltando');
+            for (let attempt = 0; attempt <= retries; attempt++) {
+                if (fetchController) fetchController.abort();
+                fetchController = new AbortController();
+                const timeoutId = setTimeout(() => fetchController.abort(), 20000);
+                try {
+                    const response = await fetch(url, {
+                        ...options,
+                        headers: {
+                            'Content-Type': 'application/json',
+                            'Authorization': `Bearer ${token}`,
+                            'Cache-Control': 'no-cache',
+                            ...options.headers
+                        },
+                        signal: fetchController.signal,
+                        cache: 'no-store'
+                    });
+                    clearTimeout(timeoutId);
+                    if (response.status === 401 || response.status === 403) {
+                        showMessage('Token inválido ou expirado. Recarregue a página.', true);
+                        sessionStorage.removeItem('auth_token');
+                        setTimeout(() => location.reload(), 3000);
+                        throw new Error('Token inválido');
+                    }
+                    consecutiveErrors = 0;
+                    document.getElementById('connectionStatus').innerHTML = '<span class="status-badge status-online"></span> Conectado';
+                    return response;
+                } catch (err) {
+                    clearTimeout(timeoutId);
+                    if (err.name !== 'AbortError') {
+                        consecutiveErrors++;
+                        if (consecutiveErrors >= 2) document.getElementById('connectionStatus').innerHTML = '<span class="status-badge status-offline"></span> Desconectado';
+                        if (attempt === retries) throw err;
+                        await new Promise(r => setTimeout(r, 1000 * (attempt + 1)));
+                    }
+                } finally { fetchController = null; }
+            }
+        }
+
+        // ---------- Carregar senhas pendentes ----------
+        async function loadPendingTickets() {
+            try {
+                const response = await apiRequest('/api/tickets', {}, 1);
+                if (!response) return;
+                const tickets = await response.json();
+                if (!tickets.length) {
+                    ticketsBody.innerHTML = '<tr><td colspan="6">Nenhuma senha pendente.</td></tr>';
+                    return;
+                }
+                ticketsBody.innerHTML = '';
+                tickets.forEach(t => {
+                    const row = document.createElement('tr');
+                    const queueClass = (t.queue === 'Recepção') ? 'queue-reception' : 'queue-scheduled';
+                    const queueLabel = t.queue === 'Recepção' ? '🏢 Recepção' : '📅 Agendado';
+                    row.innerHTML = `
+                        <td><strong>${escapeHtml(t.code)}</strong></td>
+                        <td><span class="${queueClass}">${queueLabel}</span></td>
+                        <td><span class="${t.priority ? 'priority-badge' : 'normal-badge'}">${t.priority ? 'Prioritária' : 'Comum'}</span></td>
+                        <td>${t.name ? escapeHtml(t.name) : '---'}</td>
+                        <td>${t.datetime}</td>
+                        <td>
+                            <button class="action-btn edit-priority" title="${t.priority ? 'Tornar Comum' : 'Tornar Prioritária'}" data-code="${escapeHtml(t.code)}" data-priority="${!t.priority}">🔄</button>
+                            <button class="action-btn delete" title="Excluir Senha" data-code="${escapeHtml(t.code)}">🗑️</button>
+                        </td>
+                    `;
+                    ticketsBody.appendChild(row);
+                });
+                document.querySelectorAll('.edit-priority').forEach(btn => btn.addEventListener('click', () => {
+                    const code = btn.dataset.code, newPriority = btn.dataset.priority === 'true';
+                    updatePriority(code, newPriority);
+                }));
+                document.querySelectorAll('.delete').forEach(btn => btn.addEventListener('click', () => {
+                    const code = btn.dataset.code;
+                    deleteTicket(code);
+                }));
+            } catch (err) {
+                console.error(err);
+                ticketsBody.innerHTML = '<tr><td colspan="6">Erro ao carregar senhas. Tentando reconectar...</td></tr>';
+            }
+        }
+
+        async function updatePriority(code, priority) {
+            try {
+                const response = await apiRequest(`/api/ticket/${code}`, { method: 'PUT', body: JSON.stringify({ priority }) });
+                const data = await response.json();
+                if (data.error) showMessage(data.error, true);
+                else { showMessage(`Prioridade da senha ${code} atualizada.`); loadPendingTickets(); }
+            } catch { showMessage('Erro ao atualizar prioridade.', true); }
+        }
+
+        async function deleteTicket(code) {
+            if (!confirm(`Excluir senha ${code}? Esta ação não pode ser desfeita.`)) return;
+            try {
+                const response = await apiRequest(`/api/ticket/${code}`, { method: 'DELETE' });
+                const data = await response.json();
+                if (data.error) showMessage(data.error, true);
+                else { showMessage(`Senha ${code} excluída.`); loadPendingTickets(); }
+            } catch { showMessage('Erro ao excluir senha.', true); }
+        }
+
+        // ---------- Emitir senha ----------
+        async function emitTicket(code, priority, name, queueType) {
+            if (isEmitting) { showMessage('Aguarde...', false, true); return; }
+            isEmitting = true;
+            recepcaoBtn.disabled = agendadoBtn.disabled = true;
+            try {
+                const response = await apiRequest('/api/ticket', {
+                    method: 'POST',
+                    body: JSON.stringify({ code: code || null, priority, name: name || '', queue_type: queueType })
+                });
+                const data = await response.json();
+                if (response.status === 200) {
+                    const displayName = data.name ? ` (${data.name})` : '';
+                    ticketDisplay.innerHTML = `✅ Última senha emitida: <span class="ticket-number">${escapeHtml(data.ticket)}</span>${escapeHtml(displayName)} (${queueType === 'reception' ? 'Recepção' : 'Agendado'})`;
+                    showMessage(`✅ Senha ${data.ticket}${displayName} emitida com sucesso!`);
+                    codeInput.value = '';
+                    nameInput.value = '';
+                    loadPendingTickets();
+                    // Imprimir via servidor (com fallback local)
+                    if (printCheck.checked) {
+                        await printTicketViaServer(data.ticket, data.name, queueType);
+                    }
+                } else {
+                    ticketDisplay.innerHTML = '❌ Erro ao emitir.';
+                    showMessage(data.error || 'Erro desconhecido', true);
+                }
+            } catch (error) {
+                console.error(error);
+                ticketDisplay.innerHTML = '🔌 Erro de conexão.';
+                showMessage('Não foi possível conectar ao servidor.', true);
+            } finally {
+                isEmitting = false;
+                recepcaoBtn.disabled = agendadoBtn.disabled = false;
+            }
+        }
+
+        function emitWithCurrent() {
+            emitTicket(codeInput.value.trim() || null, getGlobalPriority(), nameInput.value.trim(), activeQueueType);
+        }
+
+        // ---------- Emitir lote ----------
+        async function emitMultiple() {
+            if (isEmitting) { showMessage('Aguarde...', false, true); return; }
+            let qty = parseInt(multiQuantity.value);
+            if (isNaN(qty) || qty < 1) qty = 1;
+            if (qty > 50) qty = 50;
+            const queueType = multiQueueType.value;
+            const priority = getGlobalPriority();
+            isEmitting = true;
+            multiEmitBtn.disabled = true;
+            try {
+                const response = await apiRequest('/api/multi-ticket', {
+                    method: 'POST',
+                    body: JSON.stringify({ quantity: qty, priority, queue_type: queueType })
+                });
+                const data = await response.json();
+                if (data.error) {
+                    showMessage(data.error, true);
+                    ticketDisplay.innerHTML = '❌ Erro ao emitir lote.';
+                } else {
+                    ticketDisplay.innerHTML = `📦 ${data.tickets.length} senhas emitidas: ${data.tickets.join(', ')} (${queueType === 'reception' ? 'Recepção' : 'Agendado'})`;
+                    showMessage(`✅ ${data.tickets.length} senhas emitidas com sucesso!`);
+                    loadPendingTickets();
+                    if (printCheck.checked) {
+                        for (let i = 0; i < data.tickets.length; i++) {
+                            await printTicketViaServer(data.tickets[i], null, queueType);
+                            await new Promise(r => setTimeout(r, 300));
+                        }
+                        showMessage(`✅ ${data.tickets.length} senhas enviadas para impressão!`);
+                    }
+                }
+            } catch (error) {
+                console.error(error);
+                ticketDisplay.innerHTML = '🔌 Erro de conexão.';
+                showMessage('Erro ao emitir lote.', true);
+            } finally {
+                isEmitting = false;
+                multiEmitBtn.disabled = false;
+            }
+        }
+
+        recepcaoBtn.addEventListener('click', () => { setActiveQueueType('reception'); emitWithCurrent(); });
+        agendadoBtn.addEventListener('click', () => { setActiveQueueType('scheduled'); emitWithCurrent(); });
+        multiEmitBtn.addEventListener('click', emitMultiple);
+
+        setActiveQueueType('reception');
+        setInterval(loadPendingTickets, 8000);
+        loadPendingTickets();
+
+        const infoBtn = document.getElementById('infoBtn'), infoModal = document.getElementById('infoModal'), closeModal = document.getElementById('closeModal');
+        if (infoBtn) infoBtn.onclick = () => infoModal.style.display = 'flex';
+        if (closeModal) closeModal.onclick = () => infoModal.style.display = 'none';
+        window.onclick = (event) => { if (event.target == infoModal) infoModal.style.display = 'none'; };
+    }
+</script>
+</body>
+</html>
