@@ -172,7 +172,22 @@
     
     async function loadVoices() { return new Promise((resolve)=>{ const v=window.speechSynthesis.getVoices(); if(v.length) resolve(v); else { window.speechSynthesis.onvoiceschanged = ()=>resolve(window.speechSynthesis.getVoices()); setTimeout(()=>resolve(window.speechSynthesis.getVoices()||[]),1000); } }); }
     
-    async function initVoice() { const voices = await loadVoices(); selectedVoice = voices.find(v=>(v.lang.includes('pt')||v.lang.includes('PT')) && (v.name.includes('Maria')||v.name.includes('Feminine')||v.name.includes('Female'))); if(!selectedVoice) selectedVoice = voices.find(v=>v.lang.includes('pt')||v.lang.includes('PT')); if(!selectedVoice && voices.length) selectedVoice=voices[0]; }
+    async function initVoice() {
+        const voices = await loadVoices();
+        // Tenta voz feminina em português
+        selectedVoice = voices.find(v => (v.lang.includes('pt') || v.lang.includes('PT')) && (v.name.includes('Maria') || v.name.includes('Feminine') || v.name.includes('Female')));
+        if (!selectedVoice) {
+            // Tenta qualquer voz em português
+            selectedVoice = voices.find(v => v.lang.includes('pt') || v.lang.includes('PT'));
+        }
+        // Se ainda não encontrou, NÃO USA a primeira voz disponível (evita voz em inglês/espanhol)
+        if (!selectedVoice) {
+            selectedVoice = null;
+            console.warn('⚠️ Nenhuma voz em português encontrada. Usando voz padrão do sistema.');
+        } else {
+            console.log('🎤 Voz selecionada:', selectedVoice.name, '(', selectedVoice.lang, ')');
+        }
+    }
     
     function initAudio() { if(!audioContext) audioContext = new (window.AudioContext||window.webkitAudioContext)(); }
     

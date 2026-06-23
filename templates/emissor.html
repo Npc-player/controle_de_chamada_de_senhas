@@ -59,6 +59,7 @@
         .token-overlay button { padding: 10px 30px; font-size: 1.2rem; border-radius: 40px; background: #e67e22; color: white; border: none; cursor: pointer; }
         #printFrame { position: fixed; left: -9999px; top: -9999px; width: 0; height: 0; border: none; }
         @media (max-width: 768px) { th, td { font-size: 0.8rem; padding: 5px; } .action-btn { font-size: 1rem; } button { padding: 8px 15px; font-size: 0.9rem; } }
+        .edit-btn { color: #3498db; }
     </style>
 </head>
 <body>
@@ -70,6 +71,29 @@
 </div>
 
 <div id="mainContent" style="display: none;">
+    <!-- Modal de Edição -->
+    <div id="editModal" class="modal" style="display: none;">
+        <div class="modal-content" style="max-width: 400px; width: 90%;">
+            <h2 style="color: #2c3e50; margin-top: 0;">✏️ Editar Senha</h2>
+            <div style="margin: 15px 0;">
+                <label style="display: block; font-weight: bold; color: #2c3e50; margin-bottom: 5px;">Nome do Cliente</label>
+                <input type="text" id="editName" placeholder="Nome" style="width: 100%; padding: 8px; border-radius: 8px; border: 1px solid #ccc;">
+            </div>
+            <div style="margin: 15px 0;">
+                <label style="display: block; font-weight: bold; color: #2c3e50; margin-bottom: 5px;">Fila</label>
+                <select id="editQueue" style="width: 100%; padding: 8px; border-radius: 8px; border: 1px solid #ccc;">
+                    <option value="reception">Recepção</option>
+                    <option value="scheduled">Agendado</option>
+                </select>
+            </div>
+            <div style="display: flex; gap: 10px; justify-content: flex-end; margin-top: 20px;">
+                <button id="editCancelBtn" style="background: #95a5a6; color: white; border: none; padding: 8px 20px; border-radius: 30px; cursor: pointer;">Cancelar</button>
+                <button id="editSaveBtn" style="background: #27ae60; color: white; border: none; padding: 8px 20px; border-radius: 30px; cursor: pointer;">Salvar</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- CONTAINER PRINCIPAL (largura fixa) -->
     <div class="container">
         <h1>Emissor de Senhas</h1>
         <div class="form-area">
@@ -126,6 +150,8 @@
         </div>
         <div class="ticket-display" id="ticketDisplay">Sua última senha aparecerá aqui</div>
     </div>
+    <!-- FIM DO CONTAINER -->
+</div>
     <div class="info-btn" id="infoBtn">ℹ️</div>
     <div id="infoModal" class="info-modal"><div class="info-modal-content"><span class="close" id="closeModal">&times;</span><h2>Informações do Sistema</h2><p><strong>Versão:</strong><br> {{ dev_info.versao }}</p><p><strong>Data da Versão:</strong><br> {{ dev_info.data_versao }}</p><p><strong>Descrição:</strong><br> {{ dev_info.descricao }}</p><p><strong>Órgão Responsável:</strong><br> {{ dev_info.orgao_responsavel }}</p><p><strong>Desenvolvimento:</strong><br> {{ dev_info.desenvolvimento }}</p><p><strong>Ano:</strong><br> {{ dev_info.ano }}</p></div></div>
 </div>
@@ -356,6 +382,7 @@
                         <td>${t.datetime}</td>
                         <td>
                             <button class="action-btn edit-priority" title="${t.priority ? 'Tornar Comum' : 'Tornar Prioritária'}" data-code="${escapeHtml(t.code)}" data-priority="${!t.priority}">🔄</button>
+                            <button class="action-btn edit-btn" title="Editar" data-code="${escapeHtml(t.code)}">✏️</button>
                             <button class="action-btn delete" title="Excluir Senha" data-code="${escapeHtml(t.code)}">🗑️</button>
                         </td>
                     `;
@@ -369,6 +396,14 @@
                     const code = btn.dataset.code;
                     deleteTicket(code);
                 }));
+                document.querySelectorAll('.edit-btn').forEach(btn => {
+                    btn.addEventListener('click', () => {
+                        const code = btn.dataset.code;
+                        editTicket(code);
+                    });
+                });
+
+
             } catch (err) {
                 console.error(err);
                 ticketsBody.innerHTML = '<tr><td colspan="6">Erro ao carregar senhas. Tentando reconectar...</td></tr>';
@@ -393,6 +428,65 @@
                 else { showMessage(`Senha ${code} excluída.`); loadPendingTickets(); }
             } catch { showMessage('Erro ao excluir senha.', true); }
         }
+
+        let editingCode = null;
+
+        async function editTicket(code) {
+            try {
+                const response = await apiRequest('/api/tickets', {}, 1);
+                if (!response) return;
+                const tickets = await response.json();
+                const ticket = tickets.find(t => t.code === code);
+                if (!ticket) {
+                    showMessage('Senha não encontrada', true);
+                    return;
+                }
+                editingCode = code;
+                document.getElementById('editName').value = ticket.name || '';
+                document.getElementById('editQueue').value = ticket.queue === 'Recepção' ? 'reception' : 'scheduled';
+                document.getElementById('editModal').style.display = 'flex';
+            } catch (err) {
+                showMessage('Erro ao carregar dados da senha', true);
+            }
+        }
+
+        document.getElementById('editCancelBtn').addEventListener('click', function() {
+            document.getElementById('editModal').style.display = 'none';
+            editingCode = null;
+        });
+
+        document.getElementById('editSaveBtn').addEventListener('click', async function() {
+            const code = editingCode;
+            if (!code) return;
+            const name = document.getElementById('editName').value.trim();
+            const queueType = document.getElementById('editQueue').value;
+            try {
+                const response = await apiRequest(`/api/ticket/${code}/edit`, {
+                    method: 'PUT',
+                    body: JSON.stringify({ name: name || null, queue_type: queueType })
+                });
+                const data = await response.json();
+                if (data.success) {
+                    showMessage(`Senha ${code} atualizada com sucesso!`);
+                    document.getElementById('editModal').style.display = 'none';
+                    editingCode = null;
+                    loadPendingTickets();
+                } else {
+                    showMessage(data.error || 'Erro ao editar', true);
+                }
+            } catch (err) {
+                showMessage('Erro ao salvar edição', true);
+            }
+        });
+
+        // Fechar modal ao clicar fora
+        window.addEventListener('click', function(event) {
+            const modal = document.getElementById('editModal');
+            if (event.target === modal) {
+                modal.style.display = 'none';
+                editingCode = null;
+            }
+        });
 
         // ---------- Emitir senha ----------
         async function emitTicket(code, priority, name, queueType) {

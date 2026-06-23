@@ -4,6 +4,7 @@ import threading
 from datetime import datetime
 import os
 import re
+import time
 
 import requests
 from kivy.app import App
@@ -67,12 +68,15 @@ class RoundedButton(Button):
             return
         radius = min(self.height / 2, dp(40))
         with self.canvas.before:
-            Color(0, 0, 0, 0.3)
-            RoundedRectangle(pos=(self.pos[0] + dp(2), self.pos[1] - dp(2)),
+            # Sombra com efeito 3D
+            shadow_offset = dp(4) if self.state == 'down' else dp(6)
+            shadow_alpha = 0.4 if self.state == 'down' else 0.3
+            Color(0, 0, 0, shadow_alpha)
+            RoundedRectangle(pos=(self.pos[0] + dp(2), self.pos[1] - shadow_offset),
                              size=self.size, radius=[radius])
             bg = self._original_bg_color
             if self.state == 'down':
-                Color(bg[0] * 0.7, bg[1] * 0.7, bg[2] * 0.7, bg[3])
+                Color(bg[0] * 0.8, bg[1] * 0.8, bg[2] * 0.8, bg[3])
             else:
                 Color(*bg)
             RoundedRectangle(pos=self.pos, size=self.size, radius=[radius])
@@ -138,6 +142,11 @@ class ConfigScreen(Screen):
         main_layout = BoxLayout(orientation='vertical', spacing=dp(20), padding=dp(30))
 
         header = BoxLayout(size_hint_y=0.12, orientation='horizontal', spacing=dp(10))
+        with header.canvas.before:
+            Color(0.05, 0.15, 0.3, 1)
+            self.header_rect = Rectangle(size=header.size, pos=header.pos)
+        header.bind(pos=self._update_header_rect, size=self._update_header_rect)
+
         logo_left_path = 'static/logo2.png'
         if os.path.exists(logo_left_path):
             logo_left = Image(source=logo_left_path, size_hint_x=0.2, keep_ratio=True)
@@ -204,7 +213,6 @@ class ConfigScreen(Screen):
             size_hint_y=0.12,
             background_color=(0.2, 0.2, 0.2, 1),
             foreground_color=(1, 1, 1, 1)
-            # password=False (padrão, visível)
         )
         form.add_widget(self.token_input)
 
@@ -246,6 +254,10 @@ class ConfigScreen(Screen):
     def _update_bg(self, instance, value):
         self.bg_rect.pos = instance.pos
         self.bg_rect.size = instance.size
+
+    def _update_header_rect(self, instance, value):
+        self.header_rect.pos = instance.pos
+        self.header_rect.size = instance.size
 
     def validate_mac(self, mac):
         pattern = re.compile(r'^([0-9A-Fa-f]{2}:){5}[0-9A-Fa-f]{2}$')
@@ -296,6 +308,7 @@ class MainScreen(Screen):
         self.current_popup = None
         self.tap_count = 0
         self.tap_timeout = None
+        self.is_processing = False
         self.build_ui()
 
     def build_ui(self):
@@ -348,116 +361,64 @@ class MainScreen(Screen):
         header.add_widget(logo_right)
         main_layout.add_widget(header)
 
-        # ========== CONTEÚDO PRINCIPAL (DOIS RETÂNGULOS EMPILHADOS) ==========
+        # ========== CONTEÚDO ÚNICO (RECEPÇÃO) ==========
         content = BoxLayout(
             orientation='vertical',
-            padding=[dp(15), dp(10)],
-            spacing=dp(15),
+            padding=[dp(30), dp(20)],
+            spacing=dp(20),
             size_hint_y=0.8
         )
 
-        # ----- Bloco RECEPÇÃO (azul) -----
+        # Bloco RECEPÇÃO (azul)
         recepcao_box = BoxLayout(
             orientation='vertical',
-            padding=[dp(15), dp(10)],
-            spacing=dp(10),
-            size_hint_y=0.48
+            padding=[dp(20), dp(20)],
+            spacing=dp(25),
+            size_hint_y=0.9
         )
         with recepcao_box.canvas.before:
-            Color(0.16, 0.5, 0.73, 1)  # azul profissional
+            Color(0.16, 0.5, 0.73, 1)
             self.recepcao_rect = RoundedRectangle(
-                pos=recepcao_box.pos, size=recepcao_box.size, radius=[dp(20)]
+                pos=recepcao_box.pos, size=recepcao_box.size, radius=[dp(25)]
             )
         recepcao_box.bind(pos=self._update_recepcao_rect, size=self._update_recepcao_rect)
 
         recepcao_label = Label(
-            text='RECEPÇÃO',
-            font_size=sp(28),
+            text='SENHAS PARA A RECEPÇÃO',
+            font_size=sp(32),
             bold=True,
             color=(1, 1, 1, 1),
-            size_hint_y=0.2,
+            size_hint_y=0.15,
             halign='center',
             valign='middle'
         )
         recepcao_label.bind(size=recepcao_label.setter('text_size'))
         recepcao_box.add_widget(recepcao_label)
 
-        # Botões lado a lado
-        recepcao_buttons = BoxLayout(orientation='horizontal', spacing=dp(15), size_hint_y=0.7)
-        btn_recepcao_comum = RoundedButton(
+        self.btn_comum = RoundedButton(
             text='COMUM',
-            font_size=sp(28),
+            font_size=sp(36),
             bold=True,
             background_color=(0.0, 0.6, 0.3, 1),
-            color=(1, 1, 1, 1)
-        )
-        btn_recepcao_comum.bind(on_press=lambda x: self.emit_ticket(priority=False, queue_type='reception'))
-
-        btn_recepcao_pref = RoundedButton(
-            text='PREFERENCIAL',
-            font_size=sp(28),
-            bold=True,
-            background_color=(0.9, 0.5, 0.1, 1),
-            color=(1, 1, 1, 1)
-        )
-        btn_recepcao_pref.bind(on_press=lambda x: self.emit_ticket(priority=True, queue_type='reception'))
-
-        recepcao_buttons.add_widget(btn_recepcao_comum)
-        recepcao_buttons.add_widget(btn_recepcao_pref)
-        recepcao_box.add_widget(recepcao_buttons)
-
-        # ----- Bloco AGENDADO (verde escuro) -----
-        agendado_box = BoxLayout(
-            orientation='vertical',
-            padding=[dp(15), dp(10)],
-            spacing=dp(10),
-            size_hint_y=0.48
-        )
-        with agendado_box.canvas.before:
-            Color(0.1, 0.3, 0.2, 1)  # verde escuro profissional
-            self.agendado_rect = RoundedRectangle(
-                pos=agendado_box.pos, size=agendado_box.size, radius=[dp(20)]
-            )
-        agendado_box.bind(pos=self._update_agendado_rect, size=self._update_agendado_rect)
-
-        agendado_label = Label(
-            text='AGENDADO',
-            font_size=sp(28),
-            bold=True,
             color=(1, 1, 1, 1),
-            size_hint_y=0.2,
-            halign='center',
-            valign='middle'
+            size_hint_y=0.35
         )
-        agendado_label.bind(size=agendado_label.setter('text_size'))
-        agendado_box.add_widget(agendado_label)
+        self.btn_comum.bind(on_press=lambda x: self.emit_ticket(priority=False, queue_type='reception'))
 
-        # Botões lado a lado
-        agendado_buttons = BoxLayout(orientation='horizontal', spacing=dp(15), size_hint_y=0.7)
-        btn_agendado_comum = RoundedButton(
-            text='COMUM',
-            font_size=sp(28),
-            bold=True,
-            background_color=(0.0, 0.6, 0.3, 1),
-            color=(1, 1, 1, 1)
-        )
-        btn_agendado_comum.bind(on_press=lambda x: self.emit_ticket(priority=False, queue_type='scheduled'))
-
-        btn_agendado_pref = RoundedButton(
+        self.btn_pref = RoundedButton(
             text='PREFERENCIAL',
-            font_size=sp(28),
+            font_size=sp(36),
             bold=True,
             background_color=(0.9, 0.5, 0.1, 1),
-            color=(1, 1, 1, 1)
+            color=(1, 1, 1, 1),
+            size_hint_y=0.35
         )
-        btn_agendado_pref.bind(on_press=lambda x: self.emit_ticket(priority=True, queue_type='scheduled'))
+        self.btn_pref.bind(on_press=lambda x: self.emit_ticket(priority=True, queue_type='reception'))
 
-        agendado_buttons.add_widget(btn_agendado_comum)
-        agendado_buttons.add_widget(btn_agendado_pref)
-        agendado_box.add_widget(agendado_buttons)
+        recepcao_box.add_widget(self.btn_comum)
+        recepcao_box.add_widget(self.btn_pref)
 
         content.add_widget(recepcao_box)
-        content.add_widget(agendado_box)
         main_layout.add_widget(content)
 
         # ========== RODAPÉ ==========
@@ -488,10 +449,6 @@ class MainScreen(Screen):
     def _update_recepcao_rect(self, instance, value):
         self.recepcao_rect.pos = instance.pos
         self.recepcao_rect.size = instance.size
-
-    def _update_agendado_rect(self, instance, value):
-        self.agendado_rect.pos = instance.pos
-        self.agendado_rect.size = instance.size
 
     def _update_bg(self, instance, value):
         self.bg_rect.pos = instance.pos
@@ -529,67 +486,144 @@ class MainScreen(Screen):
         keep_screen_on(False)
         app.sm.current = 'config'
 
+    # ------------------------------------------------------------
+    # EMISSÃO COM RECONEXÃO E TRATAMENTO DE ERROS (NÃO BLOQUEIA A UI)
+    # ------------------------------------------------------------
     def emit_ticket(self, priority, queue_type):
+        # Previne múltiplos toques enquanto processa
+        if self.is_processing:
+            self.show_message('Aguarde', 'Processando solicitação anterior...', auto_close=2)
+            return
+
+        # Desabilita botões e marca como processando
+        self.btn_comum.disabled = True
+        self.btn_pref.disabled = True
+        self.is_processing = True
+
+        # Inicia a emissão em uma thread separada para não congelar a UI
+        threading.Thread(target=self._emit_ticket_thread, args=(priority, queue_type), daemon=True).start()
+
+    def _emit_ticket_thread(self, priority, queue_type):
+        """Thread que faz a requisição HTTP e trata o resultado."""
         app = App.get_running_app()
         server_url = app.config_data.get('server_url')
         token = app.config_data.get('token')
+
+        # Verifica configuração
         if not server_url or not token:
-            self.show_message('Erro', 'Configuração incompleta. Reconfigure o sistema.', auto_close=5)
+            Clock.schedule_once(lambda dt: self.show_message('Erro', 'Configuração incompleta. Reconfigure o sistema.', auto_close=5), 0)
             Clock.schedule_once(lambda dt: self.go_to_config(), 5)
+            self._enable_buttons()
             return
 
-        headers = {'Authorization': f'Bearer {token}', 'Content-Type': 'application/json'}
-        payload = {
-            'code': None,
-            'priority': priority,
-            'name': None,
-            'queue_type': queue_type
-        }
+        # Verifica conectividade rápida (opcional, mas evita timeout longo)
         try:
-            response = requests.post(
-                f"{server_url}/api/ticket",
-                json=payload,
-                headers=headers,
-                timeout=10
-            )
-            if response.status_code == 200:
-                data = response.json()
-                ticket = data['ticket']
-                if platform == 'win':
-                    threading.Thread(target=self.print_ticket_windows, args=(ticket,), daemon=True).start()
-                else:
-                    threading.Thread(target=self.print_ticket, args=(ticket,), daemon=True).start()
-                self.show_message('Sucesso', f'Senha {ticket} emitida! (Fila: {queue_type})\nImprimindo...', auto_close=3)
-            else:
-                error = response.json().get('error', 'Erro desconhecido')
-                self.show_message('Erro', error, auto_close=5)
-        except requests.exceptions.ConnectionError as e:
-            Logger.exception('Falha de conexão')
-            self.show_message('Erro', f'Não foi possível conectar ao servidor.\nVerifique o IP e a rede.\nDetalhe: {str(e)[:80]}', auto_close=5)
-        except Exception as e:
-            Logger.exception('Falha na emissão')
-            self.show_message('Erro', f'Erro: {str(e)[:100]}', auto_close=5)
+            import socket
+            host = server_url.replace('http://', '').split(':')[0]
+            port = int(server_url.split(':')[-1]) if ':' in server_url else 5000
+            sock = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
+            sock.settimeout(3)
+            sock.connect((host, port))
+            sock.close()
+        except Exception:
+            Clock.schedule_once(lambda dt: self.show_message('Erro', f'Servidor não está acessível.\nVerifique IP: {server_url}', auto_close=5), 0)
+            self._enable_buttons()
+            return
 
+        max_attempts = 2
+        for attempt in range(1, max_attempts + 1):
+            try:
+                headers = {'Authorization': f'Bearer {token}', 'Content-Type': 'application/json'}
+                payload = {
+                    'code': None,
+                    'priority': priority,
+                    'name': None,
+                    'queue_type': queue_type
+                }
+                response = requests.post(
+                    f"{server_url}/api/ticket",
+                    json=payload,
+                    headers=headers,
+                    timeout=10
+                )
+
+                if response.status_code == 200:
+                    data = response.json()
+                    ticket = data['ticket']
+                    # Inicia impressão em thread separada
+                    threading.Thread(target=self._print_ticket_thread, args=(ticket,), daemon=True).start()
+                    Clock.schedule_once(lambda dt, t=ticket: self.show_message('Sucesso', f'Senha {t} emitida!\nImprimindo...', auto_close=3), 0)
+                    self._enable_buttons()
+                    return
+
+                elif response.status_code == 429:
+                    Clock.schedule_once(lambda dt, a=attempt: self.show_message('Aviso', f'Servidor ocupado. Tentativa {a}/{max_attempts}...', auto_close=3), 0)
+                    time.sleep(2)
+
+                else:
+                    error = response.json().get('error', 'Erro desconhecido')
+                    Clock.schedule_once(lambda dt, e=error: self.show_message('Erro', f'Falha: {e}', auto_close=5), 0)
+                    break
+
+            except requests.exceptions.ConnectTimeout:
+                Clock.schedule_once(lambda dt, a=attempt: self.show_message('Aviso', f'Timeout na conexão (tentativa {a}/{max_attempts}).', auto_close=3), 0)
+                if attempt < max_attempts:
+                    time.sleep(2)
+            except requests.exceptions.ConnectionError:
+                Clock.schedule_once(lambda dt, a=attempt: self.show_message('Erro', f'Conexão perdida (tentativa {a}/{max_attempts}).', auto_close=3), 0)
+                if attempt < max_attempts:
+                    time.sleep(2)
+            except Exception as e:
+                Clock.schedule_once(lambda dt, err=str(e)[:100]: self.show_message('Erro', f'Erro: {err}', auto_close=5), 0)
+                break
+
+        # Se chegou aqui, todas as tentativas falharam
+        Clock.schedule_once(lambda dt: self.show_message('Erro', 'Não foi possível emitir a senha.\nVerifique a rede e o servidor.', auto_close=5), 0)
+        self._enable_buttons()
+
+    def _enable_buttons(self):
+        """Reabilita os botões na thread principal."""
+        Clock.schedule_once(lambda dt: self._enable_buttons_ui(), 0)
+
+    def _enable_buttons_ui(self):
+        self.btn_comum.disabled = False
+        self.btn_pref.disabled = False
+        self.is_processing = False
+
+    def _print_ticket_thread(self, ticket):
+        """Thread de impressão com notificação de erro."""
+        try:
+            if platform == 'win':
+                success = self.print_ticket_windows(ticket)
+            else:
+                success = self.print_ticket(ticket)
+            if not success:
+                Clock.schedule_once(lambda dt: self.show_message('Aviso', f'Falha na impressão da senha {ticket}.', auto_close=4), 0)
+        except Exception as e:
+            Logger.exception(f'Erro na impressão: {e}')
+            Clock.schedule_once(lambda dt: self.show_message('Erro', f'Falha crítica na impressão: {str(e)[:80]}', auto_close=5), 0)
+
+    # ========== IMPRESSÃO ==========
     def print_ticket(self, ticket):
         if not IS_ANDROID or not HAS_BLUETOOTH:
             Logger.error('Bluetooth não disponível')
-            return
+            return False
 
         app = App.get_running_app()
         printer_mac = app.config_data.get('printer_mac')
         if not printer_mac:
             Logger.error('MAC da impressora não configurado')
-            return
+            return False
 
         adapter = BluetoothAdapter.getDefaultAdapter()
         if adapter is None:
             Logger.error('Dispositivo não possui Bluetooth')
-            return
+            return False
 
         device = adapter.getRemoteDevice(printer_mac)
         if device is None:
             Logger.error(f'Impressora {printer_mac} não encontrada')
-            return
+            return False
 
         now = datetime.now().strftime('%d/%m/%Y %H:%M:%S')
 
@@ -630,8 +664,10 @@ class MainScreen(Screen):
             out_stream.flush()
             socket.close()
             Logger.info(f'Impressão Bluetooth enviada - Senha: {ticket}')
+            return True
         except Exception as e:
             Logger.error(f'Falha na impressão Bluetooth: {e}')
+            return False
 
     def print_ticket_windows(self, ticket):
         try:
@@ -687,6 +723,7 @@ class MainScreen(Screen):
             return False
 
     def show_message(self, title, message, auto_close=3):
+        # Fecha popup anterior se existir
         if self.current_popup and self.current_popup._window:
             self.current_popup.dismiss()
         content = BoxLayout(orientation='vertical', spacing=dp(10), padding=dp(15))
@@ -706,7 +743,13 @@ class KioskApp(App):
         self.wake_lock = None
 
     def build(self):
+        # Força a tela a ficar sempre ligada
         Window.fullscreen = True
+        Window.keep_awake = True
+
+        # Reforça keep_awake periodicamente
+        Clock.schedule_interval(lambda dt: setattr(Window, 'keep_awake', True), 60)
+
         if IS_ANDROID:
             try:
                 from android.permissions import request_permissions, Permission
@@ -716,7 +759,8 @@ class KioskApp(App):
                     Permission.BLUETOOTH,
                     Permission.BLUETOOTH_ADMIN,
                     Permission.BLUETOOTH_CONNECT,
-                    Permission.BLUETOOTH_SCAN
+                    Permission.BLUETOOTH_SCAN,
+                    Permission.WAKE_LOCK
                 ])
             except Exception as e:
                 Logger.warning(f"Permissões: {e}")
